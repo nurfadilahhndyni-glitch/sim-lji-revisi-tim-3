@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\MenuAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -29,6 +30,7 @@ class FinanceDebtController extends Controller
         $d = config("simlji.$module");
         abort_unless($d, 404);
         abort_unless(auth()->user()->hasRole(['finance', 'super_admin']), 403, 'Anda tidak berwenang mencatat pembayaran utang.');
+        abort_unless(MenuAccess::allowsAction(auth()->user(), $module, 'pay'), 403, 'Anda tidak memiliki izin tindakan pembayaran utang pada menu ini.');
 
         return $d;
     }
@@ -135,6 +137,8 @@ class FinanceDebtController extends Controller
         if (! ($row->money_debt_id || $row->goods_debt_id)) {
             abort(404);
         }
+        $module = $row->money_debt_id ? 'money_debts' : 'goods_debts';
+        abort_unless(MenuAccess::allowsAction(auth()->user(), $module, 'download'), 403, 'Anda tidak memiliki izin mengunduh bukti pembayaran utang.');
 
         return Storage::disk('local')->download($row->file_path, $row->file_name ?: basename($row->file_path));
     }

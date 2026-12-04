@@ -67,5 +67,5 @@ Skenario yang diuji:
 ## Catatan/risiko terbuka
 - Status `Jatuh Tempo` belum diubah otomatis oleh scheduler; saat ini masih dapat dipilih/dikelola manual.
 - Lampiran utang belum mendukung banyak file per transaksi (satu bukti per pembayaran).
-- Integrasi ke katalog **Manajemen Otorisasi per akun** menjadi tanggung jawab Tim 4; saat ini masih memakai `roles` di `config/simlji.php` + middleware. Tim 3 perlu mendaftarkan menu/aksi `modules.cancel` dan `debts.payment.*` ketika fondasi Tim 4 tersedia.
-- Laporan terpadu pengeluaran/utang menjadi bagian Tim 4; `Laporan Laba/Rugi` existing tidak diubah agar tidak terjadi penghitungan ganda.
+- **Integrasi Tim 4 sudah tersedia:** menu `expenses`, `expense_categories`, `money_debts`, dan `goods_debts` terdaftar di katalog `config/otorisasi.php`. Aksi Bayar/Cicil, Batalkan, dan Unduh Bukti diperiksa backend melalui `MenuAccess::allowsAction()` pada `ModuleController` dan `FinanceDebtController`. Hak default mengikuti peran lama; Admin dapat menyesuaikan per akun melalui menu **Manajemen Otorisasi**. Lihat `docs/tim4-otorisasi-laporan-qa.md`.
+- Laporan terpadu pengeluaran/utang sudah tersedia di menu **Laporan Terpadu** (Tim 4) dan memakai status transaksi yang sama; `Laporan Laba/Rugi` existing tidak diubah agar tidak terjadi penghitungan ganda.

@@ -100,3 +100,17 @@ Setelah keluar dari Draft, data **terkunci dari edit**; perubahan hanya melalui 
 8. **Progres aktivitas staff.** Staff hanya boleh mengubah `progress` dan `status` aktivitas miliknya, baik lewat halaman `activities.progress.*` maupun form `modules.update`. Server mengabaikan field lain. Perubahan dicatat di `audit_logs` dengan aksi `progress_updated` (halaman progres) atau `updated` (form edit).
 
 > Catatan: semua pemeriksaan dilakukan di server melalui middleware `role:` dan `hasRole()` pada controller. Matriks ini menggambarkan kondisi kode saat dokumentasi dibuat; review ulang bila kebijakan perusahaan berubah.
+
+## Lapisan tambahan: otorisasi per akun (Tim 4)
+
+Sejak revisi Tim 4, akses akun ditentukan oleh **dua lapisan**:
+
+1. **Hak menu/tindakan per akun** pada tabel `user_permissions`, diatur melalui menu **Manajemen Otorisasi** (Super Admin).
+   - `menu:<slug>` menentukan menu/halaman yang boleh dibuka.
+   - `action:<slug>.<aksi>` menentukan tindakan penting (Tambah, Ubah, Hapus, Ajukan, Setujui, Bayar, Kembalikan, Batalkan, Unduh, Ekspor).
+   - Middleware `menu.access` dan `MenuAccess::allowsAction()` menolak akses langsung walaupun menu disembunyikan.
+2. **Aturan peran bisnis** pada matriks di atas tetap berlaku. Hak menu tidak dapat melewati `hasRole()`, maker-checker, persetujuan Direktur, atau pembatasan data staff.
+
+Saat akun dibuat, hak default diberikan sesuai peran pada `config/simlji.php` dan `config/otorisasi.php`; setelah itu berlaku **default-deny** untuk menu yang tidak dicentang. Migration `2026_12_02_000001_create_user_permissions_table.php` mengisi hak default akun lama. Perubahan peran mengembalikan hak ke default peran baru dan dicatat di `audit_logs`.
+
+Halaman **Rancangan Sistem** menampilkan katalog otorisasi aktual. Halaman **Laporan Terpadu** dan **Laporan Akhir** juga memerlukan izin menu masing-masing. Detail implementasi dan pengujian ada di `docs/tim4-otorisasi-laporan-qa.md`.

@@ -16,6 +16,11 @@ Aplikasi internal berbasis Laravel 13, PHP 8.4.1+, MySQL 8.4, Blade, dan CSS res
 11. Pengeluaran Perusahaan
 12. Laporan Laba/Rugi
 
+Tambahan setelah revisi tim:
+13. Kategori Pengeluaran, Utang Uang, dan Utang Barang (Tim 3).
+14. Manajemen Otorisasi per akun dan Rancangan Sistem (Tim 4).
+15. Laporan Terpadu dan Laporan Akhir (Tim 4).
+
 ## Pengguna Sistem
 Super Admin dapat membuat dan mengubah akun melalui menu **Pengguna Sistem**. Akun staff wajib ditautkan ke data karyawan. Sistem menjaga minimal satu Super Admin tetap aktif.
 
@@ -28,6 +33,8 @@ Super Admin dapat membuat dan mengubah akun melalui menu **Pengguna Sistem**. Ak
 - `staff`: akses terbatas untuk melihat data diri/absensi/aktivitas/penggajian miliknya jika akun dikaitkan ke karyawan.
 
 Akses diperiksa di server melalui middleware dan konfigurasi role. Untuk produksi, lakukan review matriks izin sesuai kebijakan perusahaan sebelum aktivasi akun.
+
+Sejak revisi Tim 4, Super Admin juga dapat menyesuaikan **hak menu dan tindakan per akun** melalui menu **Manajemen Otorisasi**. Hak per akun tidak menghapus aturan peran bisnis. Jalankan `php artisan migrate` untuk membuat tabel `user_permissions`; akun lama otomatis memperoleh hak default sesuai perannya. Detail: `docs/tim4-otorisasi-laporan-qa.md`.
 
 ## Persyaratan
 - PHP 8.4.1 atau lebih baru dan ekstensi Laravel yang diperlukan.

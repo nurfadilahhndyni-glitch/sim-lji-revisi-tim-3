@@ -2,6 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Models\User;
+use App\Support\MenuAccess;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -60,13 +62,20 @@ class DemoDataSeeder extends Seeder
                 ['name' => 'Demo Karyawan', 'email' => 'staff@demo.sim-lji.local', 'role' => 'staff', 'employee_id' => $employees['DEMO-KRY-004']],
             ];
 
+            $demoUserIds = [];
             foreach ($demoUsers as $user) {
-                $this->upsert('users', ['email' => $user['email']], $user + [
+                $demoUserIds[] = $this->upsert('users', ['email' => $user['email']], $user + [
                     'password' => Hash::make($this->demoPassword),
                     'email_verified_at' => $now,
                     'is_active' => true,
                 ]);
             }
+
+            // Upsert di atas melewati model event, jadi hak default peran
+            // disinkronkan eksplisit agar akun demo langsung dapat dipakai.
+            User::whereIn('id', $demoUserIds)->get()->each(
+                fn (User $user) => MenuAccess::syncRoleDefaults($user)
+            );
 
             // 3. Klien contoh.
             $clientRows = [

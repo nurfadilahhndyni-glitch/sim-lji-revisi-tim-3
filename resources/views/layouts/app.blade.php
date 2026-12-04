@@ -11,6 +11,7 @@
 <body>
 @php
     $currentUser = auth()->user();
+    $canMenu = fn (string $key): bool => \App\Support\MenuAccess::allowsMenu($currentUser, $key);
     $navigation = [
         ['label' => 'MENU UTAMA', 'items' => [
             ['route' => 'dashboard', 'label' => 'Dashboard', 'icon' => '▦', 'active' => request()->routeIs('dashboard'), 'url' => route('dashboard')],
@@ -35,11 +36,21 @@
             ['slug' => 'money_debts', 'label' => 'Utang Uang', 'icon' => '⇤', 'group' => 'KEUANGAN'],
             ['slug' => 'goods_debts', 'label' => 'Utang Barang', 'icon' => '▣', 'group' => 'KEUANGAN'],
         ]],
+        ['label' => 'PENGELOLAAN SISTEM', 'items' => array_values(array_filter([
+            $canMenu('users') ? ['label' => 'Pengguna Sistem', 'icon' => '♙', 'active' => request()->routeIs('users.*'), 'url' => route('users.index')] : null,
+            $canMenu('authorization') ? ['label' => 'Manajemen Otorisasi', 'icon' => '⚿', 'active' => request()->routeIs('authorization.*'), 'url' => route('authorization.index')] : null,
+            $canMenu('system_design') ? ['label' => 'Rancangan Sistem', 'icon' => '⌘', 'active' => request()->routeIs('system-design.*'), 'url' => route('system-design.index')] : null,
+            $canMenu('settings') ? ['label' => 'Pengaturan', 'icon' => '⚙', 'active' => request()->routeIs('settings.attendance'), 'url' => route('settings.attendance')] : null,
+        ]))],
+        ['label' => 'ANALISIS & LAPORAN', 'items' => array_values(array_filter([
+            $canMenu('reports') ? ['label' => 'Laporan Terpadu', 'icon' => '◫', 'active' => request()->routeIs('reports.index'), 'url' => route('reports.index')] : null,
+            $canMenu('profit-loss') ? ['label' => 'Laporan Laba/Rugi', 'icon' => '◫', 'active' => request()->routeIs('profit-loss'), 'url' => route('profit-loss')] : null,
+            $canMenu('final_report') ? ['label' => 'Laporan Akhir', 'icon' => '◎', 'active' => request()->routeIs('reports.final'), 'url' => route('reports.final')] : null,
+        ]))],
     ];
-    $navigation = array_values(array_filter(array_map(function ($section) use ($currentUser) {
-        $section['items'] = array_values(array_filter($section['items'], function ($item) use ($currentUser) {
-            return !isset($item['slug'])
-                || $currentUser->hasRole(config("simlji.{$item['slug']}.roles", []));
+    $navigation = array_values(array_filter(array_map(function ($section) use ($canMenu) {
+        $section['items'] = array_values(array_filter($section['items'], function ($item) use ($canMenu) {
+            return !isset($item['slug']) || $canMenu($item['slug']);
         }));
 
         return $section;
@@ -72,7 +83,7 @@
                                 <span>{{ $item['label'] }}</span>
                             </a>
                         @else
-                            <a class="nav-link {{ $item['active'] ? 'active' : '' }}" href="{{ $item['url'] }}">
+                            <a class="nav-link {{ !empty($item['active']) ? 'active' : '' }}" href="{{ $item['url'] }}">
                                 <span class="nav-icon">{{ $item['icon'] }}</span>
                                 <span>{{ $item['label'] }}</span>
                             </a>
@@ -80,30 +91,6 @@
                     @endforeach
                 </div>
             @endforeach
-
-            @if($currentUser->hasRole(['super_admin']))
-                <div class="nav-section">
-                    <div class="nav-caption">PENGELOLAAN SISTEM</div>
-                    <a class="nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}"
-                       href="{{ route('users.index') }}">
-                        <span class="nav-icon">♙</span><span>Pengguna Sistem</span>
-                    </a>
-                    <a class="nav-link {{ request()->routeIs('settings.attendance') ? 'active' : '' }}"
-                       href="{{ route('settings.attendance') }}">
-                        <span class="nav-icon">⚙</span><span>Pengaturan</span>
-                    </a>
-                </div>
-            @endif
-
-            @if($currentUser->hasRole(['super_admin', 'director', 'finance']))
-                <div class="nav-section">
-                    <div class="nav-caption">ANALISIS & LAPORAN</div>
-                    <a class="nav-link {{ request()->routeIs('profit-loss') ? 'active' : '' }}"
-                       href="{{ route('profit-loss') }}">
-                        <span class="nav-icon">◫</span><span>Laporan Laba/Rugi</span>
-                    </a>
-                </div>
-            @endif
         </div>
 
         <div class="sidebar-footer">

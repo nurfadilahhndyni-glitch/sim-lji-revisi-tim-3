@@ -1,5 +1,6 @@
 <?php
 namespace App\Http\Controllers;
+use App\Support\MenuAccess;
 use Illuminate\Http\Request; use Illuminate\Support\Facades\DB; use Illuminate\Support\Facades\Validator; use Illuminate\Support\Facades\Storage; use Illuminate\Validation\Rule;
 class ModuleController extends Controller
 {
@@ -39,6 +40,14 @@ class ModuleController extends Controller
      return $value;
  }
  private function definition(string $module): array { $d=config("simlji.$module"); abort_unless($d && $module!=='profit-loss',404); abort_unless(auth()->user()->hasRole($d['roles']),403); return $d; }
+ private function ensureAction(string $module, string $action): void
+ {
+     abort_unless(
+         MenuAccess::allowsAction(auth()->user(), $module, $action),
+         403,
+         'Anda tidak memiliki izin tindakan "' . (config("otorisasi.action_labels.$action") ?? $action) . '" pada menu ini.'
+     );
+ }
  private function scopedQuery(string $module,array $d){$q=DB::table($d['table']);$u=auth()->user(); if($u->role==='staff'){abort_unless($u->employee_id && $u->employee()->exists(),403,'Akun karyawan belum ditautkan ke data karyawan. Hubungi HRD.'); if($module==='employees')$q->where('id',$u->employee_id); elseif(in_array($module,['attendances','activities','payrolls']))$q->where('employee_id',$u->employee_id); else abort(403);} return $q;}
  private function relationOptions(array $d): array {$out=[];foreach($d['fields'] as $f){if(($f['type']??'')==='relation'){$table=$f['relation'];$label=match($table){'employees'=>'name','clients'=>'company_name','orders'=>'order_number','expense_categories'=>'name',default=>'id'};$out[$f['name']]=DB::table($table)->orderBy($label)->pluck($label,'id');}}return $out;}
  private function listingConfiguration(string $module): array
@@ -377,6 +386,7 @@ class ModuleController extends Controller
      $d = $this->definition($module);
      abort_if(auth()->user()->role === 'staff', 403);
      $this->ensureMaker($d);
+     $this->ensureAction($module, 'create');
 
      $row = null;
      $relations = $this->relationOptions($d);
@@ -395,6 +405,7 @@ class ModuleController extends Controller
      $d = $this->definition($module);
      abort_if(auth()->user()->role === 'staff', 403);
      $this->ensureMaker($d);
+     $this->ensureAction($module, 'create');
 
      $data = $this->prepareData($module, $this->validated($r, $d));
      $data = $this->applyWorkflowDefaults($d, $data);
@@ -425,6 +436,7 @@ class ModuleController extends Controller
      // Staff hanya boleh membuka form edit untuk aktivitas miliknya sendiri.
      abort_if(auth()->user()->role === 'staff' && $module !== 'activities', 403);
      $this->ensureMaker($d);
+     $this->ensureAction($module, 'update');
 
      $row = $this->scopedQuery($module, $d)->where('id', $id)->first();
      abort_unless($row, 404);
@@ -442,6 +454,7 @@ class ModuleController extends Controller
      // Staff hanya boleh memperbarui aktivitas miliknya sendiri.
      abort_if(auth()->user()->role === 'staff' && $module !== 'activities', 403);
      $this->ensureMaker($d);
+     $this->ensureAction($module, 'update');
 
      $before = $this->scopedQuery($module, $d)->where('id', $id)->first();
      abort_unless($before, 404);
@@ -474,6 +487,7 @@ class ModuleController extends Controller
  public function editProgress(int $id)
  {
      $d = $this->definition('activities');
+     $this->ensureAction('activities', 'update');
      $row = $this->scopedQuery('activities', $d)->where('id', $id)->first();
      abort_unless($row, 404);
 
@@ -486,6 +500,7 @@ class ModuleController extends Controller
  public function updateProgress(Request $r, int $id)
  {
      $d = $this->definition('activities');
+     $this->ensureAction('activities', 'update');
      $before = $this->scopedQuery('activities', $d)->where('id', $id)->first();
      abort_unless($before, 404);
 
@@ -515,6 +530,7 @@ class ModuleController extends Controller
      $w = $this->workflow($d);
      abort_unless($w && $w['pending_status'], 403, 'Modul ini tidak menggunakan tahap pengajuan.');
      abort_unless(auth()->user()->hasRole($w['maker_roles']), 403, 'Anda tidak berwenang mengajukan data ini.');
+     $this->ensureAction($module, 'submit');
 
      $row = $this->scopedQuery($module, $d)->where('id', $id)->first();
      abort_unless($row, 404);
@@ -532,6 +548,7 @@ class ModuleController extends Controller
      $w = $this->workflow($d);
      abort_unless($w, 403);
      abort_unless(auth()->user()->hasRole($w['checker_roles']), 403, 'Anda tidak berwenang menyetujui data ini.');
+     $this->ensureAction($module, 'approve');
 
      $row = $this->scopedQuery($module, $d)->where('id', $id)->first();
      abort_unless($row, 404);
@@ -564,6 +581,7 @@ class ModuleController extends Controller
      $w = $this->workflow($d);
      abort_unless($w, 403);
      abort_unless(auth()->user()->hasRole($w['checker_roles']), 403, 'Anda tidak berwenang menandai pembayaran.');
+     $this->ensureAction($module, 'pay');
 
      $row = $this->scopedQuery($module, $d)->where('id', $id)->first();
      abort_unless($row, 404);
@@ -695,6 +713,7 @@ class ModuleController extends Controller
      $w = $this->workflow($d);
      abort_unless($w, 403);
      abort_unless(auth()->user()->hasRole($w['checker_roles']), 403, 'Anda tidak berwenang membatalkan data ini.');
+     $this->ensureAction($module, 'cancel');
      abort_unless(! empty($d['cancelable_statuses']), 403, 'Modul ini tidak mendukung pembatalan.');
      $validated = $r->validate(['reason' => ['required', 'string', 'max:1000']]);
 
@@ -732,6 +751,7 @@ class ModuleController extends Controller
      $w = $this->workflow($d);
      abort_unless($w, 403);
      abort_unless(auth()->user()->hasRole($w['checker_roles']), 403, 'Anda tidak berwenang mengembalikan data ini.');
+     $this->ensureAction($module, 'return');
 
      $validated = $r->validate(['reason' => ['required', 'string', 'max:1000']]);
 
@@ -746,7 +766,7 @@ class ModuleController extends Controller
      return back()->with('success', $d['singular'] . ' dikembalikan ke Draft untuk diperbaiki.');
  }
 
- public function destroy(string $module,int $id){$d=$this->definition($module);abort_if($module==='attendances',403,'Gunakan halaman absensi untuk tindakan yang tercatat.');abort_if(auth()->user()->role==='staff',403);abort_if(in_array($module,['payrolls','invoices','expenses','money_debts','goods_debts']),403,'Catatan keuangan tidak dihapus; lakukan koreksi melalui status atau prosedur pembatalan.');$before=$this->scopedQuery($module,$d)->where('id',$id)->first();abort_unless($before,404);try{DB::table($d['table'])->where('id',$id)->delete();if(!empty($before->file_path))Storage::disk('local')->delete($before->file_path);$this->audit($module,'deleted',$id,(array)$before,null);}catch(\Throwable $e){return back()->with('error','Data tidak dapat dihapus karena masih digunakan oleh data lain.');}return back()->with('success',$d['singular'].' berhasil dihapus.');}
+ public function destroy(string $module,int $id){$d=$this->definition($module);abort_if($module==='attendances',403,'Gunakan halaman absensi untuk tindakan yang tercatat.');abort_if(auth()->user()->role==='staff',403);$this->ensureAction($module,'delete');abort_if(in_array($module,['payrolls','invoices','expenses','money_debts','goods_debts']),403,'Catatan keuangan tidak dihapus; lakukan koreksi melalui status atau prosedur pembatalan.');$before=$this->scopedQuery($module,$d)->where('id',$id)->first();abort_unless($before,404);try{DB::table($d['table'])->where('id',$id)->delete();if(!empty($before->file_path))Storage::disk('local')->delete($before->file_path);$this->audit($module,'deleted',$id,(array)$before,null);}catch(\Throwable $e){return back()->with('error','Data tidak dapat dihapus karena masih digunakan oleh data lain.');}return back()->with('success',$d['singular'].' berhasil dihapus.');}
  private function validated(Request $r,array $d,?int $id=null):array
  {
      $workflowFields = isset($d['workflow']) ? ['status', 'paid_at'] : [];
@@ -974,6 +994,6 @@ class ModuleController extends Controller
 
      return $data;
  }
- public function download(string $module,int $id){$d=$this->definition($module);abort_unless(in_array($module,['contracts','legal_documents','invoices','expenses','money_debts','goods_debts']),404);$row=$this->scopedQuery($module,$d)->where('id',$id)->first();abort_unless($row && $row->file_path && Storage::disk('local')->exists($row->file_path),404);return Storage::disk('local')->download($row->file_path,$row->file_name ?: basename($row->file_path));}
+ public function download(string $module,int $id){$d=$this->definition($module);$this->ensureAction($module,'download');abort_unless(in_array($module,['contracts','legal_documents','invoices','expenses','money_debts','goods_debts']),404);$row=$this->scopedQuery($module,$d)->where('id',$id)->first();abort_unless($row && $row->file_path && Storage::disk('local')->exists($row->file_path),404);return Storage::disk('local')->download($row->file_path,$row->file_name ?: basename($row->file_path));}
  private function audit(string $module,string $action,int $id,?array $before,?array $after):void{DB::table('audit_logs')->insert(['user_id'=>auth()->id(),'module'=>$module,'action'=>$action,'record_id'=>$id,'before_data'=>$before?json_encode($before):null,'after_data'=>$after?json_encode($after):null,'ip_address'=>request()->ip(),'created_at'=>now(),'updated_at'=>now()]);}
 }
